@@ -206,6 +206,34 @@ describe("SDK unit tests", () => {
                 expect(mock.history.get.length).toBe(1);
             });
 
+            it("does not dispatch a retry with less than one millisecond remaining", async () => {
+                extraDelay = 24499.5;
+                mock.onGet(/.*/).replyOnce(429).onGet(/.*/).replyOnce(200, {});
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                try {
+                    await sdk.getChatConfig(requestId);
+                    fail("Expected the original 429");
+                } catch (error: any) {
+                    expect(error.response.status).toBe(429);
+                }
+
+                expect(mock.history.get.length).toBe(1);
+            });
+
+            it("rounds down the retry timeout when more than one millisecond remains", async () => {
+                extraDelay = 24498.5;
+                mock.onGet(/.*/).replyOnce(429).onGet(/.*/).replyOnce((config) => {
+                    requestTimeouts.push(config.timeout ?? 0);
+                    return [200, {}];
+                });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeResolved();
+
+                expect(requestTimeouts).toEqual([1]);
+            });
+
             it("limits the retry timeout to the remaining budget after a delayed timer", async () => {
                 extraDelay = 13500;
                 mock.onGet(/.*/).replyOnce(() => {

@@ -118,8 +118,8 @@ const axiosRetryHandler = (axios: AxiosInstance, axiosRetryOptions: IAxiosRetryO
     axios.interceptors.request.use((config) => {
       const now = performance.now();
       if ((config["axios-retry"]?.retryCount ?? 0) > 0) {
-        const remaining = retryBudgetInMs - (now - startedAt);
-        if (remaining <= 0) {
+        const remaining = Math.floor(retryBudgetInMs - (now - startedAt));
+        if (remaining < 1) {
           if (!lastRetryError) {
             throw new Error("Retry budget expired without a previous retry error");
           }
