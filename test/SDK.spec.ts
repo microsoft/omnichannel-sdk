@@ -168,23 +168,75 @@ describe("SDK unit tests", () => {
         describe("getChatConfig retry budget", () => {
             let mock: MockAdapter;
             let now: number;
+            let wallOffset: number;
+            let extraDelay: number;
             let requestTimeouts: number[];
 
             beforeEach(() => {
                 (axiosRetryHandler.default as jasmine.Spy).and.callThrough();
                 mock = new MockAdapter(axios);
                 now = 100000;
+                wallOffset = 0;
+                extraDelay = 0;
                 requestTimeouts = [];
-                spyOn(Date, "now").and.callFake(() => now);
+                spyOn(Date, "now").and.callFake(() => now + wallOffset);
+                spyOn(performance, "now").and.callFake(() => now);
                 spyOn(Math, "random").and.returnValue(0.5);
                 const originalSetTimeout = window.setTimeout.bind(window);
                 spyOn(window, "setTimeout").and.callFake(((handler: () => void, delay = 0) => {
-                    now += delay;
+                    now += delay + extraDelay;
                     return originalSetTimeout(handler, 0);
                 }) as any);
             });
 
             afterEach(() => mock.restore());
+
+            it("does not dispatch a retry after a delayed timer passes the deadline", async () => {
+                extraDelay = 30000;
+                mock.onGet(/.*/).reply(429);
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                try {
+                    await sdk.getChatConfig(requestId);
+                    fail("Expected the original 429");
+                } catch (error: any) {
+                    expect(error.response.status).toBe(429);
+                }
+
+                expect(mock.history.get.length).toBe(1);
+            });
+
+            it("limits the retry timeout to the remaining budget after a delayed timer", async () => {
+                extraDelay = 13500;
+                mock.onGet(/.*/).replyOnce(() => {
+                    now += 1000;
+                    return [429, {}];
+                }).onGet(/.*/).replyOnce((config) => {
+                    requestTimeouts.push(config.timeout ?? 0);
+                    return [200, {}];
+                });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeResolved();
+
+                expect(requestTimeouts).toEqual([10000]);
+            });
+
+            it("keeps the retry budget when the wall clock moves backwards", async () => {
+                mock.onGet(/.*/).replyOnce(() => {
+                    now += 1000;
+                    wallOffset = -60000;
+                    return [429, {}];
+                }).onGet(/.*/).replyOnce((config) => {
+                    requestTimeouts.push(config.timeout ?? 0);
+                    return [200, {}];
+                });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeResolved();
+
+                expect(requestTimeouts).toEqual([23500]);
+            });
 
             it("bounds requests and elapsed time for repeated 429 responses without Retry-After", async () => {
                 mock.onGet(/.*/).reply((config) => {
