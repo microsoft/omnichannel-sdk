@@ -15,6 +15,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Main prereleases use npm dist-tag `next`; stable release tags use `latest`. Existing versions are not retagged.
+- Release builds use lockfile-only installation and local version preparation; only the separate tarball-publishing job receives OIDC permission.
+- Main prerelease versions include the workflow run number (`X.Y.Z-main.<run>.g<sha>`), so newer builds sort higher. A main publish is skipped when `main` has moved to a newer commit or `next` already has a build from the same or a later run, so re-runs cannot move `next` backwards.
+- Prerelease `v*-*` tags no longer start the npm or package release workflows.
+- The stable release-notes check no longer counts Setext underlines, reference-title lines, HTML entities, or empty-text links as notes.
+
 - Requests no longer reuse `Oc-Sessionid`, `AuthenticatedUserToken`, `AuthCodeNonce`, `Authorization`, `OrganizationId`, or `widgetAppId` from earlier calls; each request sends only the headers it sets
 - A caller that clears `sessionId` (as `omnichannel-chat-sdk` `endChat` does) no longer sends the previous session key on later calls, so on orgs that validate it, `getChatTranscripts` (v2) and `makeSecondaryChannelEventRequest` return 401 unless `sessionId` is set again
 
