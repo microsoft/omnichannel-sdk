@@ -18,7 +18,7 @@ Every push to `main` automatically publishes a dev version to npm:
 - **Install**: Use the exact version from the workflow output, such as `npm install @microsoft/ocsdk@0.6.0-main.abc1234`
 - **Triggered by**: Any merge/push to the `main` branch
 
-The workflow publishes each `main` prerelease with the `next` dist-tag. An install without a tag continues to select `latest`, which is reserved for stable releases.
+The workflow publishes each `main` prerelease with the `next` dist-tag. This does not change the existing `latest` tag. If `latest` points to a prerelease, it stays there until a stable release publishes to `latest`.
 
 ### Official Releases (Release PR and Tag)
 
@@ -111,6 +111,8 @@ gh release view "v$VERSION" --repo microsoft/omnichannel-sdk
 |-------------|---------------|--------------|
 | `v*` (e.g. `v0.6.1`) | Release version from `package.json` | `latest` |
 | Push to `main` | Dev version `X.Y.Z-main.<sha>` | `next` |
+
+Manual workflow runs on refs other than `main`, `hotfix/**`, or stable `v*` tags fail before publishing.
 
 ### Hotfix Versions
 
