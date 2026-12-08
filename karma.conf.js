@@ -5,9 +5,9 @@ const mode = 'development';
 const webpackConfig = require('./webpack.config')({}, { mode });
 const path = require('path');
 const puppeteer = require('puppeteer');
-process.env.CHROME_BIN = puppeteer.executablePath();
 
-module.exports = function (config) {
+module.exports = async function (config) {
+  process.env.CHROME_BIN = await puppeteer.executablePath();
   config.set({
 
     // base path that will be used to resolve all patterns (eg. files, exclude)
