@@ -165,6 +165,153 @@ describe("SDK unit tests", () => {
             expect(axiosRetryHandler.default).toHaveBeenCalledWith(jasmine.anything(), jasmine.objectContaining({ retryOn429: false }));
         });
 
+        describe("getChatConfig retry budget", () => {
+            let mock: MockAdapter;
+            let now: number;
+            let requestTimeouts: number[];
+
+            beforeEach(() => {
+                (axiosRetryHandler.default as jasmine.Spy).and.callThrough();
+                mock = new MockAdapter(axios);
+                now = 100000;
+                requestTimeouts = [];
+                spyOn(Date, "now").and.callFake(() => now);
+                spyOn(Math, "random").and.returnValue(0.5);
+                const originalSetTimeout = window.setTimeout.bind(window);
+                spyOn(window, "setTimeout").and.callFake(((handler: () => void, delay = 0) => {
+                    now += delay;
+                    return originalSetTimeout(handler, 0);
+                }) as any);
+            });
+
+            afterEach(() => mock.restore());
+
+            it("bounds requests and elapsed time for repeated 429 responses without Retry-After", async () => {
+                mock.onGet(/.*/).reply((config) => {
+                    requestTimeouts.push(config.timeout ?? 0);
+                    now += 1000;
+                    return [429, {}];
+                });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeRejected();
+
+                expect(mock.history.get.length).toBe(5);
+                expect(now - 100000).toBe(27000);
+                expect(requestTimeouts).toEqual([120000, 23500, 17000, 10500, 4000]);
+            });
+
+            it("honors Retry-After and stops when the next delay exceeds the remaining budget", async () => {
+                mock.onGet(/.*/).reply((config) => {
+                    requestTimeouts.push(config.timeout ?? 0);
+                    now += 1000;
+                    return [429, {}, { "retry-after": "10" }];
+                });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeRejected();
+
+                expect(mock.history.get.length).toBe(3);
+                expect(now - 100000).toBe(24000);
+                expect(requestTimeouts).toEqual([120000, 18500, 7000]);
+            });
+
+            it("does not retry when Retry-After exceeds the whole budget", async () => {
+                mock.onGet(/.*/).reply(429, {}, { "retry-after": "31" });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeRejected();
+
+                expect(mock.history.get.length).toBe(1);
+                expect(now - 100000).toBe(0);
+            });
+
+            it("sends one request and preserves the configured timeout when maxRetries is zero", async () => {
+                mock.onGet(/.*/).reply(429);
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId, false, { maxRetries: 0 })).toBeRejected();
+
+                expect(mock.history.get.length).toBe(1);
+                expect(mock.history.get[0].timeout).toBe(120000);
+            });
+
+            it("uses the per-call retry limit without changing later calls", async () => {
+                mock.onGet(/.*/).reply(429);
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId, false, { maxRetries: 1 })).toBeRejected();
+                expect(mock.history.get.length).toBe(2);
+                mock.resetHistory();
+                await expectAsync(sdk.getChatConfig(requestId, false, { maxRetries: -1 })).toBeRejected();
+                expect(mock.history.get.length).toBe(6);
+            });
+
+            it("still caps 5xx retries when 429 retries are disabled", async () => {
+                mock.onGet(/.*/).reply((config) => {
+                    requestTimeouts.push(config.timeout ?? 0);
+                    return [503, {}, { "retry-after": "10" }];
+                });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration, { getChatConfigRetryOn429: false } as ISDKConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeRejected();
+
+                expect(mock.history.get.length).toBe(3);
+                expect(requestTimeouts[0]).toBe(120000);
+                expect(now - 100000).toBe(21000);
+            });
+
+            it("keeps a shorter configured timeout", async () => {
+                mock.onGet(/.*/).reply(429);
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration, { defaultRequestTimeout: 5000 } as ISDKConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeRejected();
+
+                expect(mock.history.get.length).toBe(1);
+                expect(mock.history.get[0].timeout).toBe(5000);
+            });
+
+            it("applies the budget when the configured timeout is unlimited", async () => {
+                mock.onGet(/.*/).reply((config) => {
+                    requestTimeouts.push(config.timeout ?? 0);
+                    return [429, {}, { "retry-after": "10" }];
+                });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration, { defaultRequestTimeout: 0 } as ISDKConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeRejected();
+
+                expect(requestTimeouts).toEqual([0, 19500, 9000]);
+                expect(mock.history.get.length).toBe(3);
+                expect(now - 100000).toBe(21000);
+            });
+
+            it("keeps the first request timeout and skips retries after the budget expires", async () => {
+                mock.onGet(/.*/).reply(() => {
+                    now += 45000;
+                    return [429, {}];
+                });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeRejected();
+
+                expect(mock.history.get.length).toBe(1);
+                expect(mock.history.get[0].timeout).toBe(120000);
+            });
+
+            it("accepts a slow first response within the configured timeout", async () => {
+                mock.onGet(/.*/).reply(() => {
+                    now += 45000;
+                    return [200, { LiveChatVersion: 2 }];
+                });
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+
+                await expectAsync(sdk.getChatConfig(requestId)).toBeResolved();
+
+                expect(mock.history.get.length).toBe(1);
+                expect(mock.history.get[0].timeout).toBe(120000);
+            });
+        });
+
         describe("getChatConfig retry count telemetry", () => {
             let mock: MockAdapter;
             let logSpy: jasmine.Spy;
@@ -176,6 +323,7 @@ describe("SDK unit tests", () => {
                 mock = new MockAdapter(axios);
                 // Spy at the consumer-facing logger so the assertion covers the TelemetryHelper field mapping
                 logSpy = spyOn(logger, "logClientSdkTelemetryEvent").and.callFake(() => { });
+                spyOn(Math, "random").and.returnValue(0);
 
                 // Fire retry delays immediately so specs don't wait real seconds
                 const originalSetTimeout = window.setTimeout.bind(window);

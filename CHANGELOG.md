@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Added per-call `getChatConfig` `maxRetries`; `0` disables retries for that call.
 - Added per-call `renewChatToken.maxRetries`: nonnegative integers override only that call's retry count, `0` disables retries, and omitted or invalid values keep the configured default; existing timeout and raw non-timeout error behavior is unchanged
 - Added `getChatConfigRetryOn429` SDK configuration (default `true`) so `getChatConfig` retries on HTTP 429
 - Added `RetryCount` to `GetChatConfigSucceeded` and `GetChatConfigFailed` telemetry events
@@ -15,6 +16,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- `getChatConfig` uses a 30-second total retry budget. The first request keeps its configured timeout.
 - Requests no longer reuse `Oc-Sessionid`, `AuthenticatedUserToken`, `AuthCodeNonce`, `Authorization`, `OrganizationId`, or `widgetAppId` from earlier calls; each request sends only the headers it sets
 - A caller that clears `sessionId` (as `omnichannel-chat-sdk` `endChat` does) no longer sends the previous session key on later calls, so on orgs that validate it, `getChatTranscripts` (v2) and `makeSecondaryChannelEventRequest` return 401 unless `sessionId` is set again
 

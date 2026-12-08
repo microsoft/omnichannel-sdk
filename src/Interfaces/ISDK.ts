@@ -1,5 +1,6 @@
 import FetchChatTokenResponse from "../Model/FetchChatTokenResponse";
 import IDataMaskingInfo from "../Interfaces/IDataMaskingInfo";
+import IGetChatConfigOptionalParams from "./IGetChatConfigOptionalParams";
 import IGetPersistentChatHistoryOptionalParams from "./IGetPersistentChatHistoryOptionalParams";
 import IGetQueueAvailabilityOptionalParams from "./IGetQueueAvailabilityOptionalParams";
 import IReconnectableChatsParams from "../Interfaces/IReconnectableChatsParams";
@@ -9,7 +10,7 @@ import RenewChatTokenResponse from "../Model/RenewChatTokenResponse";
 
 export default interface ISDK {
   getLcwFcsDetails(): Promise<object | void>;
-  getChatConfig(requestId: string, bypassCache?: boolean): Promise<object | void>;
+  getChatConfig(requestId: string, bypassCache?: boolean, optionalParams?: IGetChatConfigOptionalParams): Promise<object | void>;
   getLWIDetails(requestId: string): Promise<object>;
   getChatToken(requestId: string): Promise<FetchChatTokenResponse>;
   sessionInit(requestId: string): Promise<void>;

@@ -9,6 +9,11 @@ export default interface IAxiosRetryOptions {
    */
   retryOn429?: boolean | true;
   /**
+   * Maximum elapsed time from handler setup for starting and completing retries.
+   * The first request retains its configured timeout.
+   */
+  retryBudgetInMs?: number;
+  /**
    * 
    * Function to handle logic and evaluate if retry should continue based on response results.
    */
