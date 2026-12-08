@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Added per-call `renewChatToken.maxRetries`: nonnegative integers override only that call's retry count, `0` disables retries, and omitted or invalid values keep the configured default; existing timeout and raw non-timeout error behavior is unchanged
 - Added `getChatConfigRetryOn429` SDK configuration (default `true`) so `getChatConfig` retries on HTTP 429
 - Added `RetryCount` to `GetChatConfigSucceeded` and `GetChatConfigFailed` telemetry events
 - Added `renewChatToken` SDK method to renew the ACS chat token of an open conversation (`livechatconnector/v2/renewchattoken` and `livechatconnector/v2/auth/renewchattoken`)
@@ -21,6 +22,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Fixed `getChatToken` and `getAgentAvailability` leaving promises pending on empty 2xx responses; they now reject with an `Error` carrying `response.status` and log FAILED telemetry, preserving the existing 204 token reconnect response
 - Fixed numeric `retry-after` header being multiplied by `waitTimeInMsBetweenRetries` instead of converted from seconds to milliseconds
 - Added random jitter (up to 1s) to retry delays so throttled clients don't retry in lockstep
 - Masked the `Oc-Sessionid` header value in telemetry (request headers and axios errors); only its presence is logged
