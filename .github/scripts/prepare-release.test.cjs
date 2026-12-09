@@ -108,6 +108,15 @@ function assertPullRequestPackageCheck(workflow) {
 	assert.ok(job.indexOf("npm version") < job.indexOf("npm pack --ignore-scripts"));
 }
 
+test("pull request CI installs the lockfile before running the local Danger binary", () => {
+	const workflow = readFileSync(path.join(__dirname, "../workflows/pull-request.yml"), "utf8").replace(/\r\n/g, "\n");
+	const build = workflow.match(/^  build:\n([\s\S]*?)(?=^  release-package:)/m)?.[1];
+	assert.ok(build, "build job exists");
+	const install = build.indexOf("run: npm ci\n");
+	const danger = build.indexOf("run: npx --no-install danger ci --dangerfile dangerfile.js --base main");
+	assert.ok(install >= 0 && danger > install, "Danger must use the lockfile installation");
+});
+
 test("pull request CI packs the release tarball the same way as the release build", () => {
 	const workflow = readFileSync(path.join(__dirname, "../workflows/pull-request.yml"), "utf8").replace(/\r\n/g, "\n");
 	assert.doesNotThrow(() => assertPullRequestPackageCheck(workflow));

@@ -27,17 +27,16 @@ jobs:
       - name: Fetch Base Branch
         run: |
           git fetch origin main
+
+      - name: Install packages
+        run: npm ci
+
       - name: Run Danger JS
         working-directory: ./
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          npx danger ci --dangerfile dangerfile.js --base main
-          if [ $? -ne 0 ]; then exit $?; fi
+        run: npx --no-install danger ci --dangerfile dangerfile.js --base main
         shell: bash
-        
-      - name: Install packages
-        run: npm install
 
       - name: Compile 
         run: npm run build:tsc
