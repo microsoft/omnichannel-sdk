@@ -100,6 +100,19 @@ try {
 }
 ```
 
+`getChatConfig` has a 30-second budget for the initial request, retry delays,
+and retries. The first request keeps its configured timeout, even when that
+timeout exceeds 30 seconds. If the first request fails after the budget expires,
+the SDK does not retry it. A shorter configured timeout still applies.
+A `Retry-After` delay that does not fit in the remaining time stops retries
+rather than being shortened.
+
+To disable all retries for one call, use
+`ocsdk.getChatConfig(requestId, false, { maxRetries: 0 })`. A nonnegative integer
+overrides `maxRequestRetriesOnFailure` for that call. Omitted or invalid values
+keep the configured retry count. The SDK configuration
+`getChatConfigRetryOn429: false` disables retries on 429 only.
+
 ### Get Chat Token
 
 ```js

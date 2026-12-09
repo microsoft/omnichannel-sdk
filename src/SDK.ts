@@ -1,6 +1,6 @@
 import { ChannelId, LiveChatVersion, OCSDKTelemetryEvent, SDKError } from "./Common/Enums";
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from "axios";
-import axiosRetryHandler, { axiosRetryHandlerWithNotFound, getRetryCount } from "./Utils/axiosRetryHandler";
+import axiosRetryHandler, { axiosRetryHandlerWithNotFound } from "./Utils/axiosRetryHandler";
 
 import { BrowserInfo } from "./Utils/BrowserInfo";
 import Constants from "./Common/Constants";
@@ -10,6 +10,7 @@ import FetchChatTokenResponse from "./Model/FetchChatTokenResponse";
 import Hex from "crypto-js/enc-hex";
 import IDataMaskingInfo from "./Interfaces/IDataMaskingInfo";
 import IEmailTranscriptOptionalParams from "./Interfaces/IEmailTranscriptOptionalParams";
+import IGetChatConfigOptionalParams from "./Interfaces/IGetChatConfigOptionalParams";
 import IGetChatTokenOptionalParams from "./Interfaces/IGetChatTokenOptionalParams";
 import IGetChatTranscriptsOptionalParams from "./Interfaces/IGetChatTranscriptsOptionalParams";
 import IGetLWIDetailsOptionalParams from "./Interfaces/IGetLWIDetailsOptionalParams";
@@ -53,6 +54,7 @@ import { uuidv4 } from "./Utils/uuid";
 import { waitTimeBetweenRetriesConfigs } from "./Utils/waitTimeBetweenRetriesConfigs";
 
 export default class SDK implements ISDK {
+  private static readonly getChatConfigRetryBudgetInMs = 30000;
   private static defaultRequestTimeoutConfig: RequestTimeoutConfig = {
     getChatConfig: 120000,
     getLWIDetails: 15000,
@@ -177,8 +179,9 @@ export default class SDK implements ISDK {
   /**
    * Fetches chat config.
    * @param requestId: RequestId to use to get chat config (Optional).
+   * @param optionalParams: Per-call retry options.
    */
-  public async getChatConfig(requestId: string, bypassCache = false): Promise<object | void> {
+  public async getChatConfig(requestId: string, bypassCache = false, optionalParams: IGetChatConfigOptionalParams = {}): Promise<object | void> {
     const timer = Timer.TIMER();
     this.logWithLogger(LogLevel.INFO, OCSDKTelemetryEvent.GETCHATCONFIGFSTARTED, "Get Chat config started", requestId);
     if (!requestId) {
@@ -189,9 +192,15 @@ export default class SDK implements ISDK {
     const method = "GET";
     const url = `${this.omnichannelConfiguration.orgUrl}${requestPath}`;
     const axiosInstance = axios.create();
+    const { maxRetries } = optionalParams;
+    const retries = typeof maxRetries === "number" && Number.isInteger(maxRetries) && maxRetries >= 0
+      ? maxRetries : this.configuration.maxRequestRetriesOnFailure;
+    let retryCount = 0;
     axiosRetryHandler(axiosInstance, {
-      retries: this.configuration.maxRequestRetriesOnFailure,
+      retries,
       retryOn429: this.configuration.getChatConfigRetryOn429,
+      retryBudgetInMs: SDK.getChatConfigRetryBudgetInMs,
+      onRetryDispatched: () => { retryCount += 1; },
       waitTimeInMsBetweenRetries: this.configuration.waitTimeBetweenRetriesConfig.getChatConfig
     });
 
@@ -223,13 +232,12 @@ export default class SDK implements ISDK {
           data.headers["date"] = response.headers["date"];
         }
       }
-      this.logWithLogger(LogLevel.INFO, OCSDKTelemetryEvent.GETCHATCONFIGSUCCEEDED, "Get Chat config succeeded", requestId, response, elapsedTimeInMilliseconds, requestPath, method, undefined, undefined, requestHeaders, httpRequestResponseTime, getRetryCount(response?.config));
+      this.logWithLogger(LogLevel.INFO, OCSDKTelemetryEvent.GETCHATCONFIGSUCCEEDED, "Get Chat config succeeded", requestId, response, elapsedTimeInMilliseconds, requestPath, method, undefined, undefined, requestHeaders, httpRequestResponseTime, retryCount);
 
       return data;
     } catch (error) {
       const httpRequestResponseTime = backendTimer.milliSecondsElapsed;
       const elapsedTimeInMilliseconds = timer.milliSecondsElapsed;
-      const retryCount = getRetryCount((error as AxiosError)?.config);
       this.logWithLogger(LogLevel.ERROR, OCSDKTelemetryEvent.GETCHATCONFIGFAILED, "Get Chat config failed", requestId, undefined, elapsedTimeInMilliseconds, requestPath, method, error, undefined, requestHeaders, httpRequestResponseTime, retryCount);
       return Promise.reject(error);
     }
