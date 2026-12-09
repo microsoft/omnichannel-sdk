@@ -151,7 +151,7 @@ function assertReleaseWorkflowWiring(workflow) {
 	assert.match(publish, /package-version: \$\{\{ needs\.build\.outputs\.package-version \}\}/);
 	assert.match(publish, /RELEASE_TARBALL: \$\{\{ needs\.build\.outputs\.release-tarball \}\}/);
 	assert.match(publish, /NPM_DIST_TAG: \$\{\{ needs\.build\.outputs\.dist-tag \}\}/);
-	assert.match(publish, /uses: actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4\.4\.0/);
+	assert.match(publish, /uses: actions\/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7\.1\.0/);
 	assert.match(publish, /run: npx npm@11\.12\.1 publish "\$RELEASE_TARBALL" --ignore-scripts --provenance --tag "\$NPM_DIST_TAG" --access public/);
 	assert.doesNotMatch(publish, /npm (?:ci|install|run|pack)/);
 	assert.match(workflow, /    tags:\n      - 'v\*'\n      - '!v\*-\*'\n/, "prerelease tags do not start the release workflow");
@@ -178,7 +178,7 @@ test("workflow routes prepared artifacts without build credentials", () => {
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("--tag \"$NPM_DIST_TAG\"", "--tag latest")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("permissions:\n  contents: read", "permissions:\n  contents: read\n  id-token: write")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("NPM_DIST_TAG: ${{ needs.build.outputs.dist-tag }}", "NPM_DIST_TAG: latest")));
-	assert.throws(() => assertReleaseWorkflowWiring(workflow.replaceAll("actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", "actions/setup-node@v4")));
+	assert.throws(() => assertReleaseWorkflowWiring(workflow.replaceAll("actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1", "actions/setup-node@v7")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("run: npm ci --ignore-scripts", "run: npm ci")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace(/      - name: Set main prerelease version[\s\S]*?(?=\n      - name: Install packages\n)/, "")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("target_commitish: ${{ github.sha }}", "")));
