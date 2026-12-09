@@ -126,6 +126,7 @@ const axiosRetryHandler = (axios: AxiosInstance, axiosRetryOptions: IAxiosRetryO
           return Promise.reject(lastRetryError);
         }
         config.timeout = config.timeout ? Math.min(config.timeout, remaining) : remaining;
+        axiosRetryOptions.onRetryDispatched?.();
       }
       attemptStartedAt = now;
       return config;

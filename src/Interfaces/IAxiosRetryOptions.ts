@@ -13,6 +13,8 @@ export default interface IAxiosRetryOptions {
    * The first request retains its configured timeout.
    */
   retryBudgetInMs?: number;
+  /** Called when a retry passes the budget check and is dispatched. */
+  onRetryDispatched?(): void;
   /**
    * 
    * Function to handle logic and evaluate if retry should continue based on response results.

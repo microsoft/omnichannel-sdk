@@ -1,6 +1,6 @@
 import { ChannelId, LiveChatVersion, OCSDKTelemetryEvent, SDKError } from "./Common/Enums";
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from "axios";
-import axiosRetryHandler, { axiosRetryHandlerWithNotFound, getRetryCount } from "./Utils/axiosRetryHandler";
+import axiosRetryHandler, { axiosRetryHandlerWithNotFound } from "./Utils/axiosRetryHandler";
 
 import { BrowserInfo } from "./Utils/BrowserInfo";
 import Constants from "./Common/Constants";
@@ -195,10 +195,12 @@ export default class SDK implements ISDK {
     const { maxRetries } = optionalParams;
     const retries = typeof maxRetries === "number" && Number.isInteger(maxRetries) && maxRetries >= 0
       ? maxRetries : this.configuration.maxRequestRetriesOnFailure;
+    let retryCount = 0;
     axiosRetryHandler(axiosInstance, {
       retries,
       retryOn429: this.configuration.getChatConfigRetryOn429,
       retryBudgetInMs: SDK.getChatConfigRetryBudgetInMs,
+      onRetryDispatched: () => { retryCount += 1; },
       waitTimeInMsBetweenRetries: this.configuration.waitTimeBetweenRetriesConfig.getChatConfig
     });
 
@@ -230,13 +232,12 @@ export default class SDK implements ISDK {
           data.headers["date"] = response.headers["date"];
         }
       }
-      this.logWithLogger(LogLevel.INFO, OCSDKTelemetryEvent.GETCHATCONFIGSUCCEEDED, "Get Chat config succeeded", requestId, response, elapsedTimeInMilliseconds, requestPath, method, undefined, undefined, requestHeaders, httpRequestResponseTime, getRetryCount(response?.config));
+      this.logWithLogger(LogLevel.INFO, OCSDKTelemetryEvent.GETCHATCONFIGSUCCEEDED, "Get Chat config succeeded", requestId, response, elapsedTimeInMilliseconds, requestPath, method, undefined, undefined, requestHeaders, httpRequestResponseTime, retryCount);
 
       return data;
     } catch (error) {
       const httpRequestResponseTime = backendTimer.milliSecondsElapsed;
       const elapsedTimeInMilliseconds = timer.milliSecondsElapsed;
-      const retryCount = getRetryCount((error as AxiosError)?.config);
       this.logWithLogger(LogLevel.ERROR, OCSDKTelemetryEvent.GETCHATCONFIGFAILED, "Get Chat config failed", requestId, undefined, elapsedTimeInMilliseconds, requestPath, method, error, undefined, requestHeaders, httpRequestResponseTime, retryCount);
       return Promise.reject(error);
     }

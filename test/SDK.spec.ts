@@ -171,6 +171,7 @@ describe("SDK unit tests", () => {
             let wallOffset: number;
             let extraDelay: number;
             let requestTimeouts: number[];
+            let logSpy: jasmine.Spy;
 
             beforeEach(() => {
                 (axiosRetryHandler.default as jasmine.Spy).and.callThrough();
@@ -179,6 +180,7 @@ describe("SDK unit tests", () => {
                 wallOffset = 0;
                 extraDelay = 0;
                 requestTimeouts = [];
+                logSpy = spyOn(logger, "logClientSdkTelemetryEvent");
                 spyOn(Date, "now").and.callFake(() => now + wallOffset);
                 spyOn(performance, "now").and.callFake(() => now);
                 spyOn(Math, "random").and.returnValue(0.5);
@@ -194,7 +196,7 @@ describe("SDK unit tests", () => {
             it("does not dispatch a retry after a delayed timer passes the deadline", async () => {
                 extraDelay = 30000;
                 mock.onGet(/.*/).reply(429);
-                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration, undefined, ocsdkLogger);
 
                 try {
                     await sdk.getChatConfig(requestId);
@@ -204,6 +206,7 @@ describe("SDK unit tests", () => {
                 }
 
                 expect(mock.history.get.length).toBe(1);
+                expect(logSpy.calls.allArgs().find((args) => args[1]?.Event === "GetChatConfigFailed")?.[1].RetryCount).toBe(0);
             });
 
             it("does not dispatch a retry with less than one millisecond remaining", async () => {
@@ -287,11 +290,12 @@ describe("SDK unit tests", () => {
                     now += 1000;
                     return [429, {}, { "retry-after": "10" }];
                 });
-                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration);
+                const sdk = new SDK(ochannelConfig as IOmnichannelConfiguration, undefined, ocsdkLogger);
 
                 await expectAsync(sdk.getChatConfig(requestId)).toBeRejected();
 
                 expect(mock.history.get.length).toBe(3);
+                expect(logSpy.calls.allArgs().find((args) => args[1]?.Event === "GetChatConfigFailed")?.[1].RetryCount).toBe(2);
                 expect(now - 100000).toBe(24000);
                 expect(requestTimeouts).toEqual([120000, 18500, 7000]);
             });
