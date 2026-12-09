@@ -71,5 +71,11 @@
     "axios": "^1.21.1",
     "axios-retry": "^3.9.1",
     "crypto-js": "^4.2.0"
+  },
+  "overrides": {
+    "danger": {
+      "undici": "6.29.1"
+    },
+    "websocket-driver": "0.8.3"
   }
 }
