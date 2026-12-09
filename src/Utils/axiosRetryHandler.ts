@@ -119,13 +119,14 @@ const axiosRetryHandler = (axios: AxiosInstance, axiosRetryOptions: IAxiosRetryO
       const now = performance.now();
       if ((config["axios-retry"]?.retryCount ?? 0) > 0) {
         const remaining = Math.floor(retryBudgetInMs - (now - startedAt));
-        if (remaining < 1) {
+        const timeout = Math.floor(config.timeout ? Math.min(config.timeout, remaining) : remaining);
+        if (timeout < 1) {
           if (!lastRetryError) {
             throw new Error("Retry budget expired without a previous retry error");
           }
           return Promise.reject(lastRetryError);
         }
-        config.timeout = config.timeout ? Math.min(config.timeout, remaining) : remaining;
+        config.timeout = timeout;
         axiosRetryOptions.onRetryDispatched?.();
       }
       attemptStartedAt = now;
