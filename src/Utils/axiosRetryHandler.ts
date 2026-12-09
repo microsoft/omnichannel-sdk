@@ -33,6 +33,9 @@ const shouldRetry = (error: AxiosError, retryOn429: boolean | undefined): boolea
  * @param axiosRetryOptions Options for axios retry.
  */
 const axiosRetryHandler = (axios: AxiosInstance, axiosRetryOptions: IAxiosRetryOptions) => { // eslint-disable-line @typescript-eslint/explicit-module-boundary-types
+  const startedAt = axiosRetryOptions.retryBudgetInMs !== undefined ? performance.now() : 0;
+  let attemptStartedAt = startedAt;
+  let lastRetryError: AxiosError | undefined;
 
   // Default values
   if (axiosRetryOptions.retryOn429 === undefined || axiosRetryOptions.retryOn429 === null) {
@@ -47,8 +50,18 @@ const axiosRetryHandler = (axios: AxiosInstance, axiosRetryOptions: IAxiosRetryO
   // Method to intercept responses outside the range of 2xx
   axiosRetry(axios, {
     retries: axiosRetryOptions.retries,
-    retryCondition: axiosRetryOptions.shouldRetry,
+    retryCondition: (error: AxiosError) => {
+      if (!axiosRetryOptions.shouldRetry?.(error)) {
+        return false;
+      }
+      const { retryBudgetInMs } = axiosRetryOptions;
+      if (retryBudgetInMs !== undefined && performance.now() - startedAt >= retryBudgetInMs) {
+        return false;
+      }
+      return true;
+    },
     onRetry: (retryCount: number, error: AxiosError, requestConfig: AxiosRequestConfig) => {
+      lastRetryError = error;
       const { response } = error;
       const { headerOverwrites } = axiosRetryOptions;
       if (headerOverwrites && response?.headers) {
@@ -61,6 +74,19 @@ const axiosRetryHandler = (axios: AxiosInstance, axiosRetryOptions: IAxiosRetryO
       }
     },
     retryDelay: (retryCount: number, error: AxiosError) => {
+      const { retryBudgetInMs } = axiosRetryOptions;
+      const config = error.config;
+      if (retryBudgetInMs !== undefined && config) {
+        const now = performance.now();
+        const attemptDuration = now - attemptStartedAt;
+        const remaining = retryBudgetInMs - (now - startedAt);
+        const timeout = Math.max(1, remaining + attemptDuration);
+        config.timeout = config.timeout ? Math.min(config.timeout, timeout) : timeout;
+        // axios-retry uses wall-clock time to subtract the attempt duration.
+        if (config["axios-retry"]) {
+          config["axios-retry"].lastRequestTime = Date.now() - attemptDuration;
+        }
+      }
       const timeBetweenRetry = axiosRetryOptions.waitTimeInMsBetweenRetries;
       const retryAfterHeader = error?.response?.headers?.["retry-after"];
       let retryAfterTime = timeBetweenRetry;
@@ -86,6 +112,27 @@ const axiosRetryHandler = (axios: AxiosInstance, axiosRetryOptions: IAxiosRetryO
       return withJitter(Math.pow(2, retryCount) * timeBetweenRetry);
     },
   });
+
+  const retryBudgetInMs = axiosRetryOptions.retryBudgetInMs;
+  if (retryBudgetInMs !== undefined) {
+    axios.interceptors.request.use((config) => {
+      const now = performance.now();
+      if ((config["axios-retry"]?.retryCount ?? 0) > 0) {
+        const remaining = Math.floor(retryBudgetInMs - (now - startedAt));
+        const timeout = Math.floor(config.timeout ? Math.min(config.timeout, remaining) : remaining);
+        if (timeout < 1) {
+          if (!lastRetryError) {
+            throw new Error("Retry budget expired without a previous retry error");
+          }
+          return Promise.reject(lastRetryError);
+        }
+        config.timeout = timeout;
+        axiosRetryOptions.onRetryDispatched?.();
+      }
+      attemptStartedAt = now;
+      return config;
+    });
+  }
 };
 
 export function isRetryableError(error: AxiosError): boolean {

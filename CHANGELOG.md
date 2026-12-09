@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Added per-call `getChatConfig` `maxRetries`; `0` disables retries for that call.
 - Added per-call `renewChatToken.maxRetries`: nonnegative integers override only that call's retry count, `0` disables retries, and omitted or invalid values keep the configured default; existing timeout and raw non-timeout error behavior is unchanged
 - Added `getChatConfigRetryOn429` SDK configuration (default `true`) so `getChatConfig` retries on HTTP 429
 - Added `RetryCount` to `GetChatConfigSucceeded` and `GetChatConfigFailed` telemetry events
@@ -15,6 +16,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- `getChatConfig` uses a 30-second total retry budget. The first request keeps its configured timeout.
 - Main prereleases use npm dist-tag `next`; stable release tags use `latest`. Existing versions are not retagged.
 - Release builds use lockfile-only installation and local version preparation; only the separate tarball-publishing job receives OIDC permission.
 - Main prerelease versions include the workflow run number (`X.Y.Z-main.<run>.g<sha>`), so newer builds sort higher. A main publish is skipped when `main` has moved to a newer commit or `next` already has a build from the same or a later run, so re-runs cannot move `next` backwards.
