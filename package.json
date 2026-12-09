@@ -68,9 +68,9 @@
   },
   "dependencies": {
     "@babel/runtime": "^7.26.10",
-    "@types/node": "^22.13.10",
-    "axios": "^1.21.1",
-    "axios-retry": "^3.9.1",
+    "@types/node": "^22.20.7",
+    "axios": "^1.22.0",
+    "axios-retry": "^4.5.0",
     "crypto-js": "^4.2.0"
   },
   "overrides": {
