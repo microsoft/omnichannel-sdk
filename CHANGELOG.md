@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
+### API surface
+
+- 1.0.0 is the first stable release. No public export, method, or type from 0.6.0 is removed or renamed; the public entry exports are unchanged (`SDKProvider`, `uuidv4`).
+- Additions since 0.6.0 are listed below. The only type-level break is the required `RequestTimeoutConfig.renewChatToken` field for consumers that build a full `RequestTimeoutConfig` object.
+- The emitted `lib/**/*.d.ts` files are identical before and after the TypeScript 4.9 to 5.9 upgrade.
+
 ### Added
 
 - Added per-call `getChatConfig` `maxRetries`; `0` disables retries for that call.
@@ -16,6 +24,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Upgraded `axios-retry` to 4.5, `axios` to 1.22 and `@types/node` to 22.20. Retry count, retry condition, delay and 429 handling are unchanged; tests now pin them.
+- Upgraded TypeScript to 5.9, ESLint to 9 (flat config in `eslint.config.js`), `typescript-eslint` 8, Prettier 3, Jasmine and `@types/jasmine` 5, `karma-jasmine` 5, `ts-loader` 9, `webpack-merge` 6, `webpack-cli` 7 and `webpack-dev-server` 6. Karma stays; replacing it is follow-up work.
+- Builds no longer need `NODE_OPTIONS=--openssl-legacy-provider`.
+- Updated GitHub Actions pins (`actions/setup-node` v7.2.0, `softprops/action-gh-release` v3.0.5) and refreshed the lockfile for open Dependabot updates.
+- Updated development dependencies and security overrides; `websocket-driver` 0.8 disables draft-75 and draft-76 protocols by default.
 - `getChatConfig` uses a 30-second total retry budget. The first request keeps its configured timeout.
 - Main prereleases use npm dist-tag `next`; stable release tags use `latest`. Existing versions are not retagged.
 - Release builds use lockfile-only installation and local version preparation; only the separate tarball-publishing job receives OIDC permission.
