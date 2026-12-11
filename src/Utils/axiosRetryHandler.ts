@@ -32,7 +32,7 @@ const shouldRetry = (error: AxiosError, retryOn429: boolean | undefined): boolea
  * @param axios Axios instance.
  * @param axiosRetryOptions Options for axios retry.
  */
-const axiosRetryHandler = (axios: AxiosInstance, axiosRetryOptions: IAxiosRetryOptions) => { // eslint-disable-line @typescript-eslint/explicit-module-boundary-types
+const axiosRetryHandler = (axios: AxiosInstance, axiosRetryOptions: IAxiosRetryOptions) => {
   const startedAt = axiosRetryOptions.retryBudgetInMs !== undefined ? performance.now() : 0;
   let attemptStartedAt = startedAt;
   let lastRetryError: AxiosError | undefined;

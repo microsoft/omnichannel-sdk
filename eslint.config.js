@@ -1,15 +1,17 @@
 const js = require('@eslint/js');
 const tseslint = require('typescript-eslint');
 const security = require('eslint-plugin-security');
+const globals = require('globals');
 
 module.exports = tseslint.config(
   { ignores: ['lib/**', 'dist/**', 'test-results/**', 'node_modules/**', '**/*.d.ts'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   security.configs.recommended,
-  { linterOptions: { reportUnusedDisableDirectives: 'off' } },
+  { linterOptions: { reportUnusedDisableDirectives: 'warn' } },
   {
     files: ['src/**/*.ts'],
+    languageOptions: { globals: { ...globals.browser } },
     rules: {
       'no-async-promise-executor': 'off',
       '@typescript-eslint/no-unused-vars': ['warn', { caughtErrors: 'none' }],
