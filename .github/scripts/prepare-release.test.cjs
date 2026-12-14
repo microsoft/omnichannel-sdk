@@ -108,6 +108,15 @@ function assertPullRequestPackageCheck(workflow) {
 	assert.ok(job.indexOf("npm version") < job.indexOf("npm pack --ignore-scripts"));
 }
 
+test("pull request CI installs the lockfile before running the local Danger binary", () => {
+	const workflow = readFileSync(path.join(__dirname, "../workflows/pull-request.yml"), "utf8").replace(/\r\n/g, "\n");
+	const build = workflow.match(/^  build:\n([\s\S]*?)(?=^  release-package:)/m)?.[1];
+	assert.ok(build, "build job exists");
+	const install = build.indexOf("run: npm ci\n");
+	const danger = build.indexOf("run: npx --no-install danger ci --dangerfile dangerfile.js --base main");
+	assert.ok(install >= 0 && danger > install, "Danger must use the lockfile installation");
+});
+
 test("pull request CI packs the release tarball the same way as the release build", () => {
 	const workflow = readFileSync(path.join(__dirname, "../workflows/pull-request.yml"), "utf8").replace(/\r\n/g, "\n");
 	assert.doesNotThrow(() => assertPullRequestPackageCheck(workflow));
@@ -151,7 +160,7 @@ function assertReleaseWorkflowWiring(workflow) {
 	assert.match(publish, /package-version: \$\{\{ needs\.build\.outputs\.package-version \}\}/);
 	assert.match(publish, /RELEASE_TARBALL: \$\{\{ needs\.build\.outputs\.release-tarball \}\}/);
 	assert.match(publish, /NPM_DIST_TAG: \$\{\{ needs\.build\.outputs\.dist-tag \}\}/);
-	assert.match(publish, /uses: actions\/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7\.1\.0/);
+	assert.match(publish, /uses: actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7\.2\.0/);
 	assert.match(publish, /run: npx npm@11\.12\.1 publish "\$RELEASE_TARBALL" --ignore-scripts --provenance --tag "\$NPM_DIST_TAG" --access public/);
 	assert.doesNotMatch(publish, /npm (?:ci|install|run|pack)/);
 	assert.match(workflow, /    tags:\n      - 'v\*'\n      - '!v\*-\*'\n/, "prerelease tags do not start the release workflow");
@@ -178,7 +187,7 @@ test("workflow routes prepared artifacts without build credentials", () => {
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("--tag \"$NPM_DIST_TAG\"", "--tag latest")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("permissions:\n  contents: read", "permissions:\n  contents: read\n  id-token: write")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("NPM_DIST_TAG: ${{ needs.build.outputs.dist-tag }}", "NPM_DIST_TAG: latest")));
-	assert.throws(() => assertReleaseWorkflowWiring(workflow.replaceAll("actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1", "actions/setup-node@v7")));
+	assert.throws(() => assertReleaseWorkflowWiring(workflow.replaceAll("actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce", "actions/setup-node@v7")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("run: npm ci --ignore-scripts", "run: npm ci")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace(/      - name: Set main prerelease version[\s\S]*?(?=\n      - name: Install packages\n)/, "")));
 	assert.throws(() => assertReleaseWorkflowWiring(workflow.replace("target_commitish: ${{ github.sha }}", "")));

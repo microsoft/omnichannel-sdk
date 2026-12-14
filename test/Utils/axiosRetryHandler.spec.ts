@@ -2,7 +2,7 @@
 
 import axios, { AxiosInstance } from "axios";
 import MockAdapter from "axios-mock-adapter";
-import axiosRetryHandler from "../../src/Utils/axiosRetryHandler";
+import axiosRetryHandler, { axiosRetryHandlerWithNotFound } from "../../src/Utils/axiosRetryHandler";
 
 describe("axiosRetryHandler retry delay and 429 handling", () => {
     const url = "https://contoso.test/livechatconnector/config";
@@ -103,5 +103,79 @@ describe("axiosRetryHandler retry delay and 429 handling", () => {
         await expectAsync(axiosInstance.get(url)).toBeRejected();
 
         expect(mock.history.get.length).toBe(1);
+    });
+
+    describe("retry count and condition", () => {
+        it("makes 1 initial request plus exactly `retries` retries on persistent 5xx", async () => {
+            axiosRetryHandler(axiosInstance, { retries: 3, waitTimeInMsBetweenRetries: 1000 });
+            mock.onGet(url).reply(500);
+
+            await expectAsync(axiosInstance.get(url)).toBeRejected();
+
+            expect(mock.history.get.length).toBe(4);
+        });
+
+        it("does not retry when retries is 0", async () => {
+            axiosRetryHandler(axiosInstance, { retries: 0, waitTimeInMsBetweenRetries: 1000 });
+            mock.onGet(url).reply(503);
+
+            await expectAsync(axiosInstance.get(url)).toBeRejected();
+
+            expect(mock.history.get.length).toBe(1);
+        });
+
+        it("retries 5xx on non-idempotent methods", async () => {
+            axiosRetryHandler(axiosInstance, { retries: 2, waitTimeInMsBetweenRetries: 1000 });
+            mock.onPost(url).reply(502);
+
+            await expectAsync(axiosInstance.post(url, {})).toBeRejected();
+
+            expect(mock.history.post.length).toBe(3);
+        });
+
+        it("retries network errors", async () => {
+            axiosRetryHandler(axiosInstance, { retries: 2, waitTimeInMsBetweenRetries: 1000 });
+            mock.onGet(url).networkError();
+
+            await expectAsync(axiosInstance.get(url)).toBeRejected();
+
+            expect(mock.history.get.length).toBe(3);
+        });
+
+        it("retries timeouts (error without a response status)", async () => {
+            axiosRetryHandler(axiosInstance, { retries: 2, waitTimeInMsBetweenRetries: 1000 });
+            mock.onGet(url).timeout();
+
+            await expectAsync(axiosInstance.get(url)).toBeRejected();
+
+            expect(mock.history.get.length).toBe(3);
+        });
+
+        it("does not retry 4xx responses other than 429", async () => {
+            axiosRetryHandler(axiosInstance, { retries: 3, waitTimeInMsBetweenRetries: 1000 });
+            mock.onGet(url).reply(400);
+
+            await expectAsync(axiosInstance.get(url)).toBeRejected();
+
+            expect(mock.history.get.length).toBe(1);
+        });
+
+        it("retries 404 only with axiosRetryHandlerWithNotFound", async () => {
+            axiosRetryHandlerWithNotFound(axiosInstance, { retries: 2, waitTimeInMsBetweenRetries: 1000 });
+            mock.onGet(url).reply(404);
+
+            await expectAsync(axiosInstance.get(url)).toBeRejected();
+
+            expect(mock.history.get.length).toBe(3);
+        });
+
+        it("does not retry 404 with axiosRetryHandler", async () => {
+            axiosRetryHandler(axiosInstance, { retries: 2, waitTimeInMsBetweenRetries: 1000 });
+            mock.onGet(url).reply(404);
+
+            await expectAsync(axiosInstance.get(url)).toBeRejected();
+
+            expect(mock.history.get.length).toBe(1);
+        });
     });
 });
